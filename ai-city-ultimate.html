@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏙️ AI City — Your Code as a Living Animated City</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{
+  --bg:#07071a;--surface:#0d0d2b;--border:#1a1a3e;--text:#e2e8f0;
+  --muted:#64748b;--accent:#22d3ee;--purple:#a78bfa;--pink:#f472b6;
+  --green:#4ade80;--yellow:#fbbf24;--red:#f87171;--blue:#60a5fa;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:'Fredoka',sans-serif;min-height:100vh;overflow-x:hidden}
+
+/* ── TOP BAR ── */
+.topbar{padding:14px 20px;display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:50;flex-wrap:wrap}
+.logo{font-size:22px;font-weight:700;background:linear-gradient(135deg,var(--yellow),var(--red),var(--pink),var(--purple),var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent;white-space:nowrap}
+.search-box{flex:1;min-width:220px;display:flex;gap:6px}
+.search-box input{flex:1;padding:9px 14px;border-radius:10px;border:2px solid var(--border);background:var(--bg);color:var(--text);font-size:13px;font-family:'JetBrains Mono',monospace;outline:none;transition:border .2s}
+.search-box input:focus{border-color:var(--accent)}
+.b{padding:9px 16px;border-radius:10px;border:none;font-weight:700;cursor:pointer;font-family:'Fredoka',sans-serif;font-size:13px;transition:all .15s}
+.b:hover{transform:scale(1.03)}
+.b:active{transform:scale(.97)}
+.b-primary{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff}
+.b-ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+.b-ghost:hover{border-color:var(--accent);color:var(--accent)}
+.b-ghost.active{border-color:var(--accent);color:var(--accent);background:rgba(34,211,238,.08)}
+.b-accent{background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.3);color:var(--accent)}
+.b-speak{animation:glow 2s infinite}
+.quick-chips{display:flex;gap:4px;flex-wrap:wrap}
+.chip{padding:3px 10px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:10px;cursor:pointer;font-family:'JetBrains Mono',monospace}
+.chip:hover{border-color:var(--purple);color:var(--purple)}
+
+/* ── VIEW TABS ── */
+.tabs{display:flex;gap:2px;padding:10px 20px;background:var(--surface);border-bottom:1px solid var(--border)}
+.tab{padding:8px 16px;border-radius:8px;border:none;background:transparent;color:var(--muted);font-weight:600;cursor:pointer;font-family:'Fredoka',sans-serif;font-size:13px;transition:all .2s}
+.tab:hover{color:var(--text);background:rgba(255,255,255,.03)}
+.tab.active{color:var(--accent);background:rgba(34,211,238,.08);box-shadow:inset 0 -2px 0 var(--accent)}
+
+/* ── NARRATION BANNER ── */
+.narr{padding:14px 20px;background:linear-gradient(135deg,rgba(34,211,238,.06),rgba(167,139,250,.06));border-bottom:1px solid rgba(34,211,238,.15);display:none;align-items:flex-start;gap:12px}
+.narr.show{display:flex}
+.narr-avatar{font-size:40px;animation:float 2.5s infinite}
+.narr-label{font-size:10px;color:var(--accent);font-weight:700;text-transform:uppercase;letter-spacing:.12em;margin-bottom:3px;font-family:'JetBrains Mono',monospace}
+.narr-text{font-size:14px;color:#cbd5e1;line-height:1.7}
+.narr-text b{color:var(--accent)}
+.narr-text em{color:var(--purple);font-style:normal;font-weight:600}
+
+/* ── STATS ── */
+.stats-bar{display:flex;gap:24px;padding:12px 20px;background:var(--bg);flex-wrap:wrap;justify-content:center;border-bottom:1px solid var(--border)}
+.stat{text-align:center}
+.stat-icon{font-size:18px}
+.stat-val{font-size:18px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.stat-lbl{font-size:9px;color:var(--muted);text-transform:uppercase;font-weight:600;letter-spacing:.08em}
+
+/* ── MAIN VIEWS ── */
+.view-container{position:relative;min-height:calc(100vh - 200px)}
+.view{display:none;padding:0}
+.view.active{display:block}
+
+/* ── 2D ANIMATED CANVAS ── */
+#canvas2d{width:100%;height:calc(100vh - 200px);display:block;background:var(--bg);cursor:crosshair}
+
+/* ── 3D ISOMETRIC ── */
+.iso-world{padding:20px;perspective:1200px;display:flex;flex-wrap:wrap;gap:16px;justify-content:center;min-height:calc(100vh - 200px)}
+.iso-district{transform-style:preserve-3d;transform:rotateX(55deg) rotateZ(-45deg);padding:16px;border-radius:4px;position:relative;transition:all .5s}
+.iso-district:hover{transform:rotateX(55deg) rotateZ(-45deg) translateZ(10px);box-shadow:0 20px 40px rgba(0,0,0,.5)}
+.iso-label{position:absolute;top:-28px;left:50%;transform:translateX(-50%) rotateZ(45deg) rotateX(-55deg);font-size:11px;font-weight:700;color:var(--purple);white-space:nowrap;font-family:'JetBrains Mono',monospace;text-transform:uppercase}
+.iso-buildings{display:flex;flex-wrap:wrap;gap:3px;align-items:flex-end}
+.iso-bld{transition:all .3s;cursor:pointer;position:relative}
+.iso-bld:hover{transform:translateZ(8px);filter:brightness(1.4)}
+.iso-bld .face-top{position:absolute;top:0;left:0;width:100%;transform:translateZ(var(--h)) rotateX(0deg);background:var(--roof)}
+.iso-bld-inner{width:20px;border-radius:2px 2px 0 0;position:relative;box-shadow:inset -3px 0 0 rgba(0,0,0,.2),inset 0 2px 0 rgba(255,255,255,.15)}
+
+/* ── MAP VIEW ── */
+#mapView{height:calc(100vh - 200px);width:100%;background:#1a1a2e}
+
+/* ── CARTOON VIEW ── */
+#cartoonCanvas{width:100%;height:calc(100vh - 200px);display:block;background:linear-gradient(180deg,#1a0a2e 0%,#0f1a3e 40%,#0a2a1e 100%)}
+
+/* ── INFO PANEL ── */
+.info-panel{position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:2px solid;padding:16px 20px;z-index:60;transform:translateY(100%);transition:transform .3s;display:flex;gap:16px;align-items:flex-start;max-height:40vh}
+.info-panel.show{transform:translateY(0)}
+.info-panel .close{position:absolute;top:10px;right:16px;background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer}
+.info-icon{font-size:40px;flex-shrink:0}
+.info-body{flex:1;min-width:0}
+.info-name{font-size:18px;font-weight:700;font-family:'JetBrains Mono',monospace;margin-bottom:4px}
+.info-role{font-size:12px;color:var(--purple);font-weight:600;margin-bottom:6px}
+.info-desc{font-size:13px;color:#94a3b8;line-height:1.6;margin-bottom:8px}
+.info-tags{display:flex;gap:10px;font-size:11px;color:var(--muted);flex-wrap:wrap}
+.info-actions{display:flex;gap:8px;margin-top:10px}
+
+/* ── EMPTY ── */
+.empty-state{text-align:center;padding:80px 20px}
+.empty-icon{font-size:72px;animation:float 3s infinite;margin-bottom:16px}
+
+/* ── WAN VIDEO MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);z-index:200;display:none;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:28px;max-width:500px;width:90%;text-align:center}
+.modal h2{font-size:22px;margin-bottom:8px}
+.modal p{font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:16px}
+.modal .preview{width:100%;aspect-ratio:16/9;background:linear-gradient(135deg,#0a0a2e,#1a1a3e);border-radius:12px;margin-bottom:16px;display:flex;align-items:center;justify-content:center;font-size:48px;border:1px solid var(--border);overflow:hidden;position:relative}
+.modal .preview .fly{position:absolute;animation:flyover 3s linear infinite}
+@keyframes flyover{0%{left:-20%;top:60%}100%{left:120%;top:20%}}
+
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes glow{0%,100%{box-shadow:0 0 5px rgba(34,211,238,.15)}50%{box-shadow:0 0 18px rgba(34,211,238,.3)}}
+@keyframes buildUp{from{transform:scaleY(0);transform-origin:bottom}to{transform:scaleY(1);transform-origin:bottom}}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--bg)}::-webkit-scrollbar-thumb{background:#2a2a4e;border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="logo">🏙️ AI City</div>
+  <div class="search-box">
+    <input id="repoInput" placeholder="Paste GitHub URL or owner/repo" />
+    <button class="b b-primary" onclick="buildCity()">🏗️ Build</button>
+  </div>
+  <button class="b b-accent" id="speakBtn" onclick="toggleSpeak()" style="display:none">🔊 Tour</button>
+  <button class="b b-ghost" id="langBtn" onclick="toggleLang()">हिंदी</button>
+  <button class="b b-ghost" onclick="showWanModal()">🎬 Wan2.2</button>
+  <div class="quick-chips">
+    <button class="chip" onclick="load('facebook/react')">react</button>
+    <button class="chip" onclick="load('vercel/next.js')">next.js</button>
+    <button class="chip" onclick="load('expressjs/express')">express</button>
+    <button class="chip" onclick="load('django/django')">django</button>
+    <button class="chip" onclick="load('torvalds/linux')">linux</button>
+  </div>
+</div>
+
+<!-- VIEW TABS -->
+<div class="tabs" id="tabBar" style="display:none">
+  <button class="tab active" onclick="switchView('2d')">🎮 2D Animated</button>
+  <button class="tab" onclick="switchView('3d')">🧊 3D Isometric</button>
+  <button class="tab" onclick="switchView('map')">🗺️ Map View</button>
+  <button class="tab" onclick="switchView('cartoon')">🎨 Cartoon World</button>
+</div>
+
+<!-- NARRATION -->
+<div class="narr" id="narrBanner">
+  <div class="narr-avatar">🧑‍🏫</div>
+  <div style="flex:1">
+    <div class="narr-label">🎙️ City Tour Guide</div>
+    <div class="narr-text" id="narrText"></div>
+  </div>
+</div>
+
+<!-- STATS -->
+<div class="stats-bar" id="statsBar" style="display:none"></div>
+
+<!-- VIEWS -->
+<div class="view-container">
+  <div class="view active" id="view2d"><canvas id="canvas2d"></canvas></div>
+  <div class="view" id="view3d"><div class="iso-world" id="isoWorld"></div></div>
+  <div class="view" id="viewMap"><div id="mapView"></div></div>
+  <div class="view" id="viewCartoon"><canvas id="cartoonCanvas"></canvas></div>
+
+  <div class="empty-state" id="emptyState">
+    <div class="empty-icon">🏙️</div>
+    <div style="font-size:20px;font-weight:700;margin-bottom:8px">Paste any GitHub repo to build your city</div>
+    <div style="font-size:14px;color:var(--muted)">Watch it construct in real-time with animated buildings, walking citizens, and a talking tour guide</div>
+  </div>
+</div>
+
+<!-- INFO PANEL -->
+<div class="info-panel" id="infoPanel">
+  <button class="close" onclick="closeInfo()">✕</button>
+  <div class="info-icon" id="infoIcon">🏢</div>
+  <div class="info-body" id="infoBody"></div>
+</div>
+
+<!-- WAN2.2 MODAL -->
+<div class="modal-overlay" id="wanModal">
+  <div class="modal">
+    <h2>🎬 Generate City Flythrough</h2>
+    <div class="preview">
+      <span class="fly">🚁</span>
+      <span style="font-size:28px;opacity:.4">🏙️</span>
+    </div>
+    <p>Use <b>Wan2.2</b> AI video generation to create a cinematic flythrough of your code city. The model generates a 5-second video showing a helicopter tour over your city districts.</p>
+    <p style="font-size:11px;color:var(--purple)">Requires Wan2.2 API access (HuggingFace or local). Video will be generated from city layout data + isometric screenshots.</p>
+    <div style="display:flex;gap:8px;justify-content:center;margin-top:12px">
+      <button class="b b-primary" onclick="generateWanVideo()">🎬 Generate Video</button>
+      <button class="b b-ghost" onclick="closeWanModal()">Close</button>
+    </div>
+    <div id="wanStatus" style="margin-top:12px;font-size:12px;color:var(--accent)"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// CORE STATE
+// ═══════════════════════════════════════════════════════════
+let city=null,LANG="en",speaking=false,currentView="2d",selFile=null;
+let bestVoice=null,bestVoiceHi=null;
+let animationFrameId=null,cartoonFrameId=null;
+let citizens=[],buildings2d=[],particles=[];
+let mapInstance=null;
+
+// ═══════════════════════════════════════════════════════════
+// VOICE — pick most natural human-like voice
+// ═══════════════════════════════════════════════════════════
+function loadVoices(){
+  const v=speechSynthesis.getVoices();if(!v.length)return;
+  const en=v.filter(x=>x.lang.startsWith("en"));
+  // macOS premium voices → Google voices → Microsoft
+  const pref=["Samantha","Karen","Daniel","Moira","Fiona","Tessa","Ava","Allison","Google UK English Female","Google US English","Microsoft Jenny","Zira"];
+  for(const p of pref){const e=en.find(x=>x.name.includes(p)&&(x.name.includes("Enhanced")||x.name.includes("Premium")));if(e){bestVoice=e;break}const b=en.find(x=>x.name.includes(p));if(b){bestVoice=b;break}}
+  if(!bestVoice&&en.length)bestVoice=en[0];
+  const hi=v.filter(x=>x.lang.startsWith("hi"));
+  for(const p of["Lekha","Google हिन्दी","Kalpana"]){const f=hi.find(x=>x.name.includes(p));if(f){bestVoiceHi=f;break}}
+  if(!bestVoiceHi&&hi.length)bestVoiceHi=hi[0];
+}
+speechSynthesis.onvoiceschanged=loadVoices;
+setTimeout(loadVoices,200);setTimeout(loadVoices,800);
+
+function speak(text){
+  return new Promise(r=>{
+    const u=new SpeechSynthesisUtterance(text);
+    u.voice=LANG==="hi"?bestVoiceHi:bestVoice;
+    u.lang=LANG==="hi"?"hi-IN":"en-US";
+    u.rate=.93;u.pitch=1.0;u.volume=1;
+    speaking=true;updateSpeakBtn();
+    u.onend=()=>{speaking=false;updateSpeakBtn();r()};
+    u.onerror=()=>{speaking=false;updateSpeakBtn();r()};
+    speechSynthesis.speak(u);
+  });
+}
+function stopSpeak(){speechSynthesis.cancel();speaking=false;updateSpeakBtn()}
+function updateSpeakBtn(){const b=document.getElementById("speakBtn");if(!city){b.style.display="none";return}b.style.display="inline-flex";b.className=speaking?"b b-accent b-speak":"b b-accent";b.textContent=speaking?"🔇 Stop":"🔊 Tour"}
+function toggleSpeak(){speaking?stopSpeak():narrateTour()}
+function toggleLang(){stopSpeak();hideBanner();LANG=LANG==="en"?"hi":"en";document.getElementById("langBtn").textContent=LANG==="en"?"हिंदी":"English";if(city){renderAll();setTimeout(narrateTour,500)}}
+
+function showBanner(t){const b=document.getElementById("narrBanner"),tx=document.getElementById("narrText");b.classList.add("show");tx.innerHTML=t.replace(/(\d[\d,]*)/g,'<b>$1</b>').replace(/(src|lib|test|api|root|components|utils|pages|app)/gi,'<em>$1</em>')}
+function hideBanner(){document.getElementById("narrBanner").classList.remove("show")}
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+
+// ═══════════════════════════════════════════════════════════
+// COLORS
+// ═══════════════════════════════════════════════════════════
+const COL={JavaScript:"#f7df1e",TypeScript:"#3178c6",Python:"#3776ab",Java:"#ed8b00",Ruby:"#cc342d",Go:"#00add8",Rust:"#ce422b",C:"#555","C++":"#f34b7d",CSS:"#264de4",HTML:"#e34f26",Vue:"#42b883",Svelte:"#ff3e00",JSON:"#6b7280",Markdown:"#2ea44f",YAML:"#cb171e",Shell:"#89e051",SQL:"#e38c00",PHP:"#777bb4",Swift:"#f05138",Kotlin:"#7f52ff",Other:"#8b5cf6"};
+function gc(l){return COL[l]||COL.Other}
+function gLang(n){const e=n.split(".").pop()?.toLowerCase();const m={js:"JavaScript",jsx:"JavaScript",mjs:"JavaScript",ts:"TypeScript",tsx:"TypeScript",py:"Python",java:"Java",rb:"Ruby",go:"Go",rs:"Rust",c:"C",cpp:"C++",h:"C",css:"CSS",scss:"CSS",html:"HTML",vue:"Vue",svelte:"Svelte",json:"JSON",md:"Markdown",yml:"YAML",yaml:"YAML",sh:"Shell",sql:"SQL",php:"PHP",swift:"Swift",kt:"Kotlin"};return m[e]||"Other"}
+function gRole(n){const l=n.toLowerCase();if(l==="readme.md"||l==="readme")return"cityhall";if(/test|spec|\.test\.|\.spec\./.test(l))return"police";if(/api|route|fetch|endpoint/.test(l))return"factory";if(/package\.json|config|cargo\.toml|requirements|go\.mod|tsconfig|\.env/.test(l))return"powerplant";return"building"}
+const EMOJI={cityhall:"🏛️",police:"🚔",factory:"🏭",powerplant:"⚡",building:"🏢"};
+
+// ═══════════════════════════════════════════════════════════
+// FETCH & BUILD
+// ═══════════════════════════════════════════════════════════
+function load(r){document.getElementById("repoInput").value=r;buildCity()}
+async function buildCity(){
+  const v=document.getElementById("repoInput").value.trim();if(!v)return;
+  let o,r;
+  if(v.includes("github.com")){const p=v.replace(/https?:\/\/github\.com\//,"").split("/");o=p[0];r=p[1]?.replace(/\/.*/,"")}
+  else if(v.includes("/")){[o,r]=v.split("/");r=r?.replace(/\/.*/,"")}
+  if(!o||!r)return;
+  stopSpeak();hideBanner();
+  document.getElementById("emptyState").innerHTML='<div class="empty-icon" style="animation:float 1s infinite">🏗️</div><div style="font-size:18px;font-weight:700;color:var(--accent)">Building '+o+'/'+r+'...</div><div style="font-size:13px;color:var(--muted);margin-top:6px">Scanning repository structure</div>';
+  try{
+    const rr=await fetch("https://api.github.com/repos/"+o+"/"+r);if(!rr.ok)throw 0;
+    const rd=await rr.json();
+    const tr=await fetch("https://api.github.com/repos/"+o+"/"+r+"/git/trees/"+rd.default_branch+"?recursive=1");
+    const td=await tr.json();
+    const districts={};let tl=0;
+    for(const i of(td.tree||[])){if(i.type!=="blob")continue;
+      const ps=i.path.split("/"),dn=ps.length>1?ps[0]:"root",fn=ps[ps.length-1];
+      const sz=i.size||100,ln=Math.max(1,Math.round(sz/30));tl+=ln;
+      if(!districts[dn])districts[dn]={name:dn,files:[],totalLines:0};
+      districts[dn].files.push({name:fn,path:i.path,lang:gLang(fn),lines:ln,role:gRole(fn),size:sz});
+      districts[dn].totalLines+=ln;}
+    city={name:rd.name,desc:rd.description||"",stars:rd.stargazers_count,districts:Object.values(districts).sort((a,b)=>b.totalLines-a.totalLines),totalFiles:(td.tree||[]).filter(t=>t.type==="blob").length,totalLines:tl};
+    document.getElementById("emptyState").style.display="none";
+    document.getElementById("tabBar").style.display="flex";
+    renderAll();
+    playChime();
+    await pause(600);
+    narrateTour();
+  }catch(e){document.getElementById("emptyState").innerHTML='<div class="empty-icon">⚠️</div><div style="color:var(--red)">Could not fetch repo</div>'}
+}
+
+// ═══════════════════════════════════════════════════════════
+// RENDER ALL VIEWS
+// ═══════════════════════════════════════════════════════════
+function renderAll(){renderStats();render2D();render3D();renderMap();renderCartoon()}
+
+function renderStats(){
+  const sz=city.totalLines>50000?"Megacity":city.totalLines>10000?"Metropolis":city.totalLines>3000?"City":city.totalLines>500?"Town":"Village";
+  const bar=document.getElementById("statsBar");bar.style.display="flex";
+  bar.innerHTML=[
+    {i:"🏢",v:city.totalFiles,l:LANG==="hi"?"इमारतें":"Buildings"},
+    {i:"📍",v:city.districts.length,l:LANG==="hi"?"इलाके":"Districts"},
+    {i:"📏",v:city.totalLines.toLocaleString(),l:LANG==="hi"?"लाइनें":"Lines"},
+    {i:"🏙️",v:sz,l:LANG==="hi"?"आकार":"Size"},
+    ...(city.stars?[{i:"⭐",v:city.stars.toLocaleString(),l:"Stars"}]:[])
+  ].map(s=>`<div class="stat"><div class="stat-icon">${s.i}</div><div class="stat-val">${s.v}</div><div class="stat-lbl">${s.l}</div></div>`).join("");
+}
+
+function switchView(v){
+  currentView=v;
+  document.querySelectorAll(".view").forEach(el=>el.classList.remove("active"));
+  document.querySelectorAll(".tab").forEach(el=>el.classList.remove("active"));
+  const map={
+    "2d":{view:"view2d",idx:0},"3d":{view:"view3d",idx:1},
+    "map":{view:"viewMap",idx:2},"cartoon":{view:"viewCartoon",idx:3}
+  };
+  document.getElementById(map[v].view).classList.add("active");
+  document.querySelectorAll(".tab")[map[v].idx].classList.add("active");
+  if(v==="2d")render2D();
+  if(v==="3d")render3D();
+  if(v==="map")renderMap();
+  if(v==="cartoon")renderCartoon();
+}
+
+// ═══════════════════════════════════════════════════════════
+// 2D ANIMATED VIEW — Canvas with construction animation
+// ═══════════════════════════════════════════════════════════
+function render2D(){
+  if(!city)return;
+  const canvas=document.getElementById("canvas2d");
+  const ctx=canvas.getContext("2d");
+  canvas.width=canvas.clientWidth*2;canvas.height=canvas.clientHeight*2;
+  ctx.scale(2,2);
+  const W=canvas.clientWidth,H=canvas.clientHeight;
+
+  // Build layout
+  buildings2d=[];citizens=[];particles=[];
+  let x=30,y=60,rowH=0,distIdx=0;
+  const gap=6,bw=28;
+
+  city.districts.forEach((d,di)=>{
+    x=30;y+=rowH+50;rowH=0;
+    // District label position
+    const distY=y-14;
+    d._labelX=x;d._labelY=distY;
+    d.files.slice(0,80).forEach((f,fi)=>{
+      const h=Math.max(16,Math.min(90,f.lines*.18));
+      if(x+bw>W-30){x=30;y+=rowH+gap;rowH=0}
+      buildings2d.push({x,y:y+90-h,w:bw,h,file:f,district:d.name,color:gc(f.lang),
+        built:0,targetH:h,delay:di*300+fi*40});
+      if(h>rowH)rowH=h;
+      x+=bw+gap;
+    });
+  });
+
+  // Spawn citizens
+  for(let i=0;i<Math.min(40,city.totalFiles/5);i++){
+    citizens.push({
+      x:Math.random()*W,y:80+Math.random()*(Math.max(y+200,H)-100),
+      vx:(Math.random()-.5)*1.2,vy:0,
+      emoji:["🧑‍💻","👩‍💻","👨‍💻","👷","👷‍♀️","🧑‍🔧","👮","🧑‍🏫"][Math.floor(Math.random()*8)],
+      speech:"",speechTimer:0,size:14
+    });
+  }
+
+  const speeches=LANG==="hi"?["कोड लिख रहा हूँ!","बग मिला!","टेस्ट पास!","API कॉल...","बिल्ड हो रहा है","रिव्यू कर रहा हूँ","डिबग कर रहा हूँ","कमिट!"]:["Writing code!","Found a bug!","Tests pass!","API call...","Building...","Code review","Debugging!","Commit!"];
+
+  let startTime=performance.now();
+  if(animationFrameId)cancelAnimationFrame(animationFrameId);
+
+  function draw(now){
+    const elapsed=now-startTime;
+    ctx.clearRect(0,0,W,H);
+
+    // Sky gradient
+    const grad=ctx.createLinearGradient(0,0,0,H);
+    grad.addColorStop(0,"#020210");grad.addColorStop(.4,"#0a0a2e");grad.addColorStop(1,"#0f1a1e");
+    ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+
+    // Stars
+    for(let i=0;i<50;i++){
+      ctx.fillStyle=`rgba(255,255,255,${.2+Math.sin(now*.001+i)*.15})`;
+      ctx.fillRect((i*137)%W,(i*97)%60,1.5,1.5);
+    }
+
+    // Ground
+    ctx.fillStyle="#0a1a0e";ctx.fillRect(0,H-30,W,30);
+
+    // District labels
+    city.districts.forEach(d=>{
+      if(d._labelY){
+        ctx.font="bold 11px 'JetBrains Mono',monospace";ctx.fillStyle="rgba(167,139,250,.7)";
+        ctx.fillText("📍 "+d.name.toUpperCase(),d._labelX,d._labelY);
+      }
+    });
+
+    // Buildings with construction animation
+    buildings2d.forEach(b=>{
+      const buildStart=b.delay;
+      const buildDuration=600;
+      const progress=Math.min(1,Math.max(0,(elapsed-buildStart)/buildDuration));
+      const easedH=b.targetH*easeOutBack(progress);
+      if(progress<=0)return;
+
+      const bx=b.x,by=b.y+(b.targetH-easedH),bw_=b.w,bh=easedH;
+
+      // Building body
+      ctx.fillStyle=b.color;
+      ctx.fillRect(bx,by,bw_,bh);
+
+      // Shadow side
+      ctx.fillStyle="rgba(0,0,0,.25)";
+      ctx.fillRect(bx+bw_-4,by,4,bh);
+
+      // Roof highlight
+      ctx.fillStyle="rgba(255,255,255,.15)";
+      ctx.fillRect(bx,by,bw_,3);
+
+      // Windows
+      const numW=Math.min(5,Math.floor(bh/12));
+      for(let i=0;i<numW;i++){
+        const wy=by+6+i*(bh/numW);
+        const lit=Math.sin(now*.002+i+bx)>.0;
+        ctx.fillStyle=lit?"#fef08a":"#1a1a2e";
+        ctx.fillRect(bx+5,wy,5,5);ctx.fillRect(bx+16,wy,5,5);
+        if(lit){ctx.fillStyle="rgba(254,240,138,.2)";ctx.fillRect(bx+4,wy-1,7,7)}
+      }
+
+      // Door
+      ctx.fillStyle="#1a1a2e";
+      ctx.roundRect(bx+10,by+bh-9,7,9,2);ctx.fill();
+
+      // Role emoji
+      const em=EMOJI[b.file.role];
+      if(em&&b.file.role!=="building"){ctx.font="12px serif";ctx.fillText(em,bx+6,by-4)}
+
+      // Construction crane (during building)
+      if(progress<1){
+        ctx.strokeStyle="var(--yellow)";ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(bx+bw_/2,by);ctx.lineTo(bx+bw_/2,by-20);
+        ctx.lineTo(bx+bw_+10,by-20);ctx.stroke();
+        // Particles
+        for(let p=0;p<2;p++){
+          particles.push({x:bx+Math.random()*bw_,y:by,vx:(Math.random()-.5)*2,vy:-Math.random()*2,life:30,color:b.color});
+        }
+      }
+    });
+
+    // Particles
+    particles=particles.filter(p=>{
+      p.x+=p.vx;p.y+=p.vy;p.vy+=.05;p.life--;
+      if(p.life<=0)return false;
+      ctx.globalAlpha=p.life/30;ctx.fillStyle=p.color;
+      ctx.fillRect(p.x,p.y,2,2);ctx.globalAlpha=1;
+      return true;
+    });
+
+    // Citizens
+    citizens.forEach(c=>{
+      c.x+=c.vx;
+      if(c.x<10||c.x>W-10)c.vx*=-1;
+      // Random speech
+      if(Math.random()<.003){c.speech=speeches[Math.floor(Math.random()*speeches.length)];c.speechTimer=120}
+      if(c.speechTimer>0)c.speechTimer--;
+
+      // Draw citizen
+      ctx.font=c.size+"px serif";ctx.fillText(c.emoji,c.x,c.y);
+
+      // Speech bubble
+      if(c.speechTimer>0&&c.speech){
+        const alpha=Math.min(1,c.speechTimer/20);
+        ctx.globalAlpha=alpha;
+        ctx.font="9px 'Fredoka',sans-serif";
+        const tw=ctx.measureText(c.speech).width;
+        const bx_=c.x-tw/2-4,by_=c.y-24;
+        ctx.fillStyle="rgba(255,255,255,.9)";
+        ctx.beginPath();ctx.roundRect(bx_,by_-2,tw+8,16,6);ctx.fill();
+        // Tail
+        ctx.beginPath();ctx.moveTo(c.x-3,by_+14);ctx.lineTo(c.x,by_+20);ctx.lineTo(c.x+3,by_+14);ctx.fill();
+        ctx.fillStyle="#0a0a2e";ctx.fillText(c.speech,bx_+4,by_+10);
+        ctx.globalAlpha=1;
+      }
+    });
+
+    animationFrameId=requestAnimationFrame(draw);
+  }
+
+  // Click handler
+  canvas.onclick=e=>{
+    const rect=canvas.getBoundingClientRect();
+    const mx=e.clientX-rect.left,my=e.clientY-rect.top;
+    for(const b of buildings2d){
+      if(mx>=b.x&&mx<=b.x+b.w&&my>=b.y&&my<=b.y+b.targetH){
+        showInfo(b.file,b.district);playClick();return;
+      }
+    }
+  };
+
+  animationFrameId=requestAnimationFrame(draw);
+}
+
+function easeOutBack(t){const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)}
+
+// ═══════════════════════════════════════════════════════════
+// 3D ISOMETRIC VIEW
+// ═══════════════════════════════════════════════════════════
+function render3D(){
+  if(!city)return;
+  const world=document.getElementById("isoWorld");
+  let h='';
+  city.districts.forEach((d,di)=>{
+    const mainColor=gc(d.files[0]?.lang||"Other");
+    h+=`<div class="iso-district" style="background:${mainColor}15;border:1px solid ${mainColor}30;animation:fadeSlide .5s ${di*.08}s both">`;
+    h+=`<div class="iso-label">${d.name}</div>`;
+    h+=`<div class="iso-buildings">`;
+    d.files.slice(0,30).forEach(f=>{
+      const c=gc(f.lang);const bh=Math.max(8,Math.min(60,f.lines*.12));
+      h+=`<div class="iso-bld" onclick="showInfo2('${esc(f.path)}','${d.name}')" title="${f.name}" style="--h:${bh}px">`;
+      h+=`<div class="iso-bld-inner" style="height:${bh}px;background:linear-gradient(180deg,${c},${c}88);width:20px">`;
+      // Top face
+      h+=`<div style="position:absolute;top:-4px;left:-2px;width:24px;height:8px;background:${c};transform:skewX(-30deg);opacity:.7"></div>`;
+      // Right face
+      h+=`<div style="position:absolute;top:0;right:-6px;width:6px;height:${bh}px;background:${c}88;transform:skewY(-30deg)"></div>`;
+      h+=`</div></div>`;
+    });
+    if(d.files.length>30)h+=`<div class="ovf" style="font-size:9px;color:var(--muted);padding:2px 6px">+${d.files.length-30}</div>`;
+    h+=`</div></div>`;
+  });
+  world.innerHTML=h;
+}
+
+function showInfo2(fp,dn){
+  for(const d of city.districts){const f=d.files.find(x=>x.path===fp);if(f){showInfo(f,dn||d.name);playClick();return}}
+}
+
+// ═══════════════════════════════════════════════════════════
+// MAP VIEW — Leaflet with district markers
+// ═══════════════════════════════════════════════════════════
+function renderMap(){
+  if(!city)return;
+  if(mapInstance){mapInstance.remove();mapInstance=null}
+  const container=document.getElementById("mapView");
+  container.style.height=Math.max(500,window.innerHeight-200)+"px";
+
+  mapInstance=L.map("mapView",{zoomControl:true}).setView([28.6139,77.2090],13); // Delhi as default center
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{
+    attribution:'&copy; <a href="https://osm.org/copyright">OSM</a> contributors &copy; <a href="https://carto.com/">CARTO</a>',
+    maxZoom:19
+  }).addTo(mapInstance);
+
+  // Place districts as markers in a grid around center
+  const center=[28.6139,77.2090];
+  const cols=Math.ceil(Math.sqrt(city.districts.length));
+  const spacing=0.008;
+
+  city.districts.forEach((d,i)=>{
+    const row=Math.floor(i/cols),col=i%cols;
+    const lat=center[0]+(row-(cols/2))*spacing;
+    const lng=center[1]+(col-(cols/2))*spacing;
+    const mainLang=d.files[0]?.lang||"Other";
+    const color=gc(mainLang);
+
+    // Custom icon
+    const icon=L.divIcon({
+      html:`<div style="background:${color};width:${Math.min(40,8+d.files.length)}px;height:${Math.min(60,10+d.totalLines/100)}px;border-radius:4px 4px 0 0;border:2px solid ${color}88;box-shadow:0 2px 10px ${color}40;display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;font-weight:700">${d.files.length}</div>`,
+      iconSize:[40,60],className:""
+    });
+
+    const marker=L.marker([lat,lng],{icon}).addTo(mapInstance);
+    marker.bindPopup(`<div style="font-family:'Fredoka',sans-serif"><b>📍 ${d.name}</b><br>${d.files.length} files · ${d.totalLines.toLocaleString()} lines<br>Main: ${mainLang}</div>`);
+    marker.bindTooltip(d.name,{permanent:true,direction:"top",className:"",offset:[0,-10]});
+  });
+
+  setTimeout(()=>mapInstance.invalidateSize(),300);
+}
+
+// ═══════════════════════════════════════════════════════════
+// CARTOON WORLD — Animated canvas with grass, sky, citizens
+// ═══════════════════════════════════════════════════════════
+function renderCartoon(){
+  if(!city)return;
+  const canvas=document.getElementById("cartoonCanvas");
+  const ctx=canvas.getContext("2d");
+  canvas.width=canvas.clientWidth*2;canvas.height=canvas.clientHeight*2;
+  ctx.scale(2,2);
+  const W=canvas.clientWidth,H=canvas.clientHeight;
+
+  // Build cartoon buildings
+  const cBuildings=[];
+  let cx=40,cy=H-100,rowMax=0;
+
+  city.districts.forEach(d=>{
+    d.files.slice(0,40).forEach(f=>{
+      const bh=Math.max(20,Math.min(100,f.lines*.2));
+      const bw=32;
+      if(cx+bw>W-40){cx=40;cy-=rowMax+10;rowMax=0}
+      cBuildings.push({x:cx,y:cy-bh,w:bw,h:bh,file:f,district:d.name,color:gc(f.lang)});
+      if(bh>rowMax)rowMax=bh;
+      cx+=bw+8;
+    });
+  });
+
+  // Cartoon citizens
+  const cCitizens=[];
+  const cartoonEmojis=["🚶","🚶‍♀️","🏃","🏃‍♀️","🧑‍💻","👩‍💻","🧑‍🔧","👷","🚴","🧑‍🎨"];
+  for(let i=0;i<Math.min(50,city.totalFiles/3);i++){
+    cCitizens.push({
+      x:Math.random()*W,y:H-70-Math.random()*20,
+      vx:(Math.random()-.5)*0.8,emoji:cartoonEmojis[Math.floor(Math.random()*cartoonEmojis.length)],
+      speech:"",timer:0,phase:Math.random()*Math.PI*2
+    });
+  }
+
+  const bubbles=LANG==="hi"?["नमस्ते!","कोडिंग!","बग!","ठीक किया!","बढ़िया!","चलो!","वाह!","API!","टेस्ट!","कमिट!"]:["Hello!","Coding!","Bug!","Fixed it!","Great!","Let's go!","Wow!","API call!","Test pass!","Commit!"];
+
+  // Clouds
+  const clouds=Array.from({length:6},(_,i)=>({x:Math.random()*W,y:20+Math.random()*60,w:60+Math.random()*80,speed:.15+Math.random()*.2}));
+
+  // Trees
+  const trees=Array.from({length:12},()=>({x:Math.random()*W,y:H-95+Math.random()*10}));
+
+  if(cartoonFrameId)cancelAnimationFrame(cartoonFrameId);
+
+  function drawCartoon(now){
+    ctx.clearRect(0,0,W,H);
+
+    // Sky
+    const sky=ctx.createLinearGradient(0,0,0,H);
+    sky.addColorStop(0,"#1a0a3e");sky.addColorStop(.3,"#2a1a5e");sky.addColorStop(.6,"#0f2a1e");sky.addColorStop(1,"#0a3a1a");
+    ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+
+    // Moon
+    ctx.fillStyle="#fef08a";ctx.beginPath();ctx.arc(W-80,60,25,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#1a0a3e";ctx.beginPath();ctx.arc(W-70,55,22,0,Math.PI*2);ctx.fill();
+
+    // Stars
+    for(let i=0;i<40;i++){
+      const twinkle=.3+Math.sin(now*.002+i*1.7)*.3;
+      ctx.fillStyle=`rgba(255,255,255,${twinkle})`;
+      ctx.fillRect((i*173)%W,(i*71)%(H*.3),2,2);
+    }
+
+    // Clouds
+    clouds.forEach(c=>{
+      c.x+=c.speed;if(c.x>W+100)c.x=-100;
+      ctx.fillStyle="rgba(255,255,255,.06)";
+      ctx.beginPath();ctx.ellipse(c.x,c.y,c.w/2,15,0,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.ellipse(c.x+20,c.y-8,c.w/3,12,0,0,Math.PI*2);ctx.fill();
+    });
+
+    // Ground with grass
+    ctx.fillStyle="#1a3a1e";ctx.fillRect(0,H-80,W,80);
+    ctx.fillStyle="#0a2a0e";ctx.fillRect(0,H-80,W,3);
+    // Grass tufts
+    for(let i=0;i<W;i+=6){
+      const gh=5+Math.sin(now*.003+i*.1)*2;
+      ctx.fillStyle="#2a5a2e";
+      ctx.fillRect(i,H-80-gh,2,gh);
+    }
+
+    // Road
+    ctx.fillStyle="#2a2a3e";ctx.fillRect(0,H-74,W,12);
+    // Road lines
+    ctx.fillStyle="#fbbf24";
+    for(let i=0;i<W;i+=30){ctx.fillRect(i,H-69,14,2)}
+
+    // Trees
+    trees.forEach(t=>{
+      ctx.fillStyle="#3a2a1a";ctx.fillRect(t.x+4,t.y-18,4,22);
+      ctx.fillStyle="#2a6a2e";ctx.beginPath();ctx.arc(t.x+6,t.y-24,12,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#3a8a3e";ctx.beginPath();ctx.arc(t.x+10,t.y-28,8,0,Math.PI*2);ctx.fill();
+    });
+
+    // Cartoon buildings
+    cBuildings.forEach(b=>{
+      const bounce=Math.sin(now*.001+b.x*.01)*1;
+      const by=b.y+bounce;
+
+      // Shadow
+      ctx.fillStyle="rgba(0,0,0,.2)";
+      ctx.fillRect(b.x+4,by+b.h-3,b.w,6);
+
+      // Body with rounded top
+      ctx.fillStyle=b.color;
+      ctx.beginPath();ctx.roundRect(b.x,by,b.w,b.h,4);ctx.fill();
+
+      // Cartoon outline
+      ctx.strokeStyle="rgba(0,0,0,.3)";ctx.lineWidth=2;
+      ctx.beginPath();ctx.roundRect(b.x,by,b.w,b.h,4);ctx.stroke();
+
+      // Shine
+      ctx.fillStyle="rgba(255,255,255,.15)";
+      ctx.fillRect(b.x+2,by+2,b.w*.3,b.h-4);
+
+      // Cartoon windows (round!)
+      const nw=Math.min(4,Math.floor(b.h/16));
+      for(let i=0;i<nw;i++){
+        const wy=by+8+i*(b.h/nw);
+        ctx.fillStyle=Math.sin(now*.003+i+b.x)>0?"#fef08a":"#2a2a4e";
+        ctx.beginPath();ctx.roundRect(b.x+5,wy,7,7,2);ctx.fill();
+        ctx.beginPath();ctx.roundRect(b.x+b.w-12,wy,7,7,2);ctx.fill();
+      }
+
+      // Cartoon door
+      ctx.fillStyle="#1a1a3e";
+      ctx.beginPath();ctx.roundRect(b.x+b.w/2-5,by+b.h-14,10,14,3);ctx.fill();
+
+      // Role icon
+      const em=EMOJI[b.file.role];
+      if(em&&b.file.role!=="building"){ctx.font="14px serif";ctx.fillText(em,b.x+b.w/2-6,by-6)}
+    });
+
+    // Cartoon citizens with speech
+    cCitizens.forEach(c=>{
+      c.x+=c.vx;
+      if(c.x<5||c.x>W-15)c.vx*=-1;
+      const bobY=Math.sin(now*.005+c.phase)*2;
+
+      if(Math.random()<.004){c.speech=bubbles[Math.floor(Math.random()*bubbles.length)];c.timer=100}
+      if(c.timer>0)c.timer--;
+
+      // Shadow
+      ctx.fillStyle="rgba(0,0,0,.15)";ctx.beginPath();ctx.ellipse(c.x+6,c.y+2,6,2,0,0,Math.PI*2);ctx.fill();
+
+      // Citizen
+      ctx.font="16px serif";ctx.fillText(c.emoji,c.x,c.y+bobY);
+
+      // Speech bubble (cartoon style!)
+      if(c.timer>0&&c.speech){
+        const a=Math.min(1,c.timer/15);ctx.globalAlpha=a;
+        ctx.font="bold 10px 'Fredoka',sans-serif";
+        const tw=ctx.measureText(c.speech).width;
+        const bx=c.x-tw/2,by_=c.y+bobY-28;
+
+        // Bubble
+        ctx.fillStyle="#fff";ctx.strokeStyle="#333";ctx.lineWidth=1.5;
+        ctx.beginPath();ctx.roundRect(bx-6,by_-4,tw+12,18,8);ctx.fill();ctx.stroke();
+        // Tail
+        ctx.fillStyle="#fff";
+        ctx.beginPath();ctx.moveTo(c.x,by_+14);ctx.lineTo(c.x+4,by_+22);ctx.lineTo(c.x+8,by_+14);ctx.fill();
+        ctx.strokeStyle="#333";ctx.beginPath();ctx.moveTo(c.x,by_+14);ctx.lineTo(c.x+4,by_+22);ctx.lineTo(c.x+8,by_+14);ctx.stroke();
+        // Text
+        ctx.fillStyle="#1a1a2e";ctx.fillText(c.speech,bx,by_+10);
+        ctx.globalAlpha=1;
+      }
+    });
+
+    cartoonFrameId=requestAnimationFrame(drawCartoon);
+  }
+
+  canvas.onclick=e=>{
+    const rect=canvas.getBoundingClientRect();
+    const mx=e.clientX-rect.left,my=e.clientY-rect.top;
+    for(const b of cBuildings){
+      if(mx>=b.x&&mx<=b.x+b.w&&my>=b.y&&my<=b.y+b.h){showInfo(b.file,b.district);playClick();return}
+    }
+  };
+
+  cartoonFrameId=requestAnimationFrame(drawCartoon);
+}
+
+// ═══════════════════════════════════════════════════════════
+// INFO PANEL
+// ═══════════════════════════════════════════════════════════
+function showInfo(file,district){
+  selFile={...file,district};
+  const c=gc(file.lang);
+  const roleName={cityhall:LANG==="hi"?"नगर भवन":"City Hall",police:LANG==="hi"?"पुलिस स्टेशन":"Police Station",factory:LANG==="hi"?"फैक्ट्री":"Factory",powerplant:LANG==="hi"?"बिजलीघर":"Power Plant",building:LANG==="hi"?"इमारत":"Building"};
+  const roleDesc={
+    cityhall:LANG==="hi"?"यह शहर का मुख्य भवन है — README जो बताता है कि प्रोजेक्ट क्या है।":"The main building of the city — the README that explains the project.",
+    police:LANG==="hi"?"टेस्ट फाइल — बग ढूंढती है और शहर को सुरक्षित रखती है।":"Test file — finds bugs and keeps the city safe.",
+    factory:LANG==="hi"?"API फाइल — बाहरी दुनिया से डेटा लाती-भेजती है।":"API file — sends and receives data from the outside world.",
+    powerplant:LANG==="hi"?"कॉन्फ़िग — पूरे शहर को सेटिंग्स से चलाती है।":"Config — powers the city with settings and dependencies.",
+    building:LANG==="hi"?"कोड फाइल जहाँ लॉजिक काम करता है।":"Code file where application logic lives."
+  };
+
+  const p=document.getElementById("infoPanel");
+  p.style.borderColor=c;p.classList.add("show");
+  document.getElementById("infoIcon").textContent=EMOJI[file.role]||"🏢";
+  document.getElementById("infoBody").innerHTML=`
+    <div class="info-name" style="color:${c}">${file.name}</div>
+    <div class="info-role">${EMOJI[file.role]} ${roleName[file.role]}</div>
+    <div class="info-desc">${roleDesc[file.role]}</div>
+    <div class="info-tags"><span>📏 ${file.lines} lines</span><span style="color:${c}">● ${file.lang}</span><span>📍 ${district}</span></div>
+    <div class="info-actions">
+      <button class="b b-accent" onclick="speakBuilding()">🔊 ${LANG==="hi"?"सुनाओ":"Explain"}</button>
+    </div>`;
+}
+function closeInfo(){document.getElementById("infoPanel").classList.remove("show");selFile=null}
+
+function speakBuilding(){
+  if(!selFile)return;stopSpeak();
+  const f=selFile;
+  const roleWord={cityhall:LANG==="hi"?"नगर भवन":"City Hall",police:LANG==="hi"?"पुलिस स्टेशन":"Police Station",factory:LANG==="hi"?"फैक्ट्री":"Factory",powerplant:LANG==="hi"?"बिजलीघर":"Power Plant",building:LANG==="hi"?"इमारत":"building"};
+  const text=LANG==="hi"
+    ?f.name+" एक "+f.lines+" लाइन की "+f.lang+" "+roleWord[f.role]+" है, "+f.district+" इलाके में।"
+    :f.name+" is a "+f.lines+" line "+f.lang+" "+roleWord[f.role]+" in the "+f.district+" district.";
+  showBanner(text);
+  speak(text).then(hideBanner);
+}
+
+// ═══════════════════════════════════════════════════════════
+// FULL TOUR NARRATION
+// ═══════════════════════════════════════════════════════════
+async function narrateTour(){
+  if(!city)return;stopSpeak();
+  const n=city.name,b=city.totalFiles,d=city.districts.length,l=city.totalLines;
+  const topLangs=getTopLangs();const biggest=city.districts[0];
+  let tests=0,apis=0;
+  city.districts.forEach(di=>di.files.forEach(f=>{if(f.role==="police")tests++;if(f.role==="factory")apis++}));
+  const sz=l>50000?"massive sprawling metropolis":l>10000?"bustling city":l>3000?"growing town":l>500?"cozy neighborhood":"tiny village";
+
+  const parts=LANG==="hi"?[
+    n+" शहर में आपका स्वागत है! मैं आपका टूर गाइड हूँ।",
+    "यह एक "+sz+" है। "+d+" इलाके, "+b+" इमारतें, और "+l.toLocaleString()+" लाइन कोड।",
+    "मुख्य भाषाएँ: "+topLangs+"। हर रंग एक अलग भाषा है।",
+    "सबसे बड़ा इलाका "+biggest.name+" है — "+biggest.files.length+" इमारतों के साथ। यह शहर का दिल है।",
+    tests>0?"शहर में "+tests+" पुलिस स्टेशन हैं जो बग राक्षसों से लड़ते हैं।":"",
+    apis>0?apis+" फैक्ट्रियाँ बाहरी दुनिया से डेटा लाती हैं।":"",
+    "किसी भी इमारत पर क्लिक करें! ऊपर 3D, मैप, या कार्टून व्यू भी देखें।"
+  ]:[
+    "Welcome to "+n+" City! I'll be your tour guide. Let me show you around.",
+    "This is a "+sz+" with "+d+" districts, "+b+" buildings, and "+l.toLocaleString()+" lines of code.",
+    "The city is built with "+topLangs+". Each color represents a different programming language.",
+    "The biggest district is "+biggest.name+" with "+biggest.files.length+" buildings. It's the heart of the project.",
+    tests>0?"There are "+tests+" police stations, test files that patrol for bugs and keep the city safe.":"",
+    apis>0?apis+" factories handle API calls, connecting the city to the outside world.":"",
+    "Click any building to learn more! Try the 3D, Map, and Cartoon views above."
+  ];
+
+  for(const p of parts.filter(x=>x)){
+    if(!speaking&&parts.indexOf(p)>0)break;
+    showBanner(p);await speak(p);await pause(350);
+  }
+  hideBanner();
+}
+
+function getTopLangs(){
+  const c={};city.districts.forEach(d=>d.files.forEach(f=>{c[f.lang]=(c[f.lang]||0)+1}));
+  const s=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([l])=>l);
+  if(s.length<=1)return s[0]||"mixed languages";
+  return s.slice(0,-1).join(", ")+(LANG==="hi"?" और ":" and ")+s[s.length-1];
+}
+
+// ═══════════════════════════════════════════════════════════
+// WAN 2.2 VIDEO GENERATION
+// ═══════════════════════════════════════════════════════════
+function showWanModal(){document.getElementById("wanModal").classList.add("show")}
+function closeWanModal(){document.getElementById("wanModal").classList.remove("show")}
+
+async function generateWanVideo(){
+  const status=document.getElementById("wanStatus");
+  if(!city){status.textContent="⚠️ Build a city first!";return}
+
+  status.innerHTML="🎬 Preparing city data for Wan2.2...";
+  await pause(1000);
+
+  // Prepare prompt for Wan2.2
+  const prompt=`Cinematic aerial flythrough of a pixel art city at night. The city has ${city.totalFiles} colorful buildings in ${city.districts.length} districts. Buildings glow with yellow windows. Tiny pixel citizens walk on streets. Camera swoops from bird's eye view down through the streets. Neon signs, starry sky, cozy atmosphere. Studio Ghibli meets SimCity aesthetic. 5 seconds, smooth camera movement.`;
+
+  status.innerHTML=`
+    <div style="text-align:left;background:var(--bg);padding:12px;border-radius:8px;margin-top:8px">
+      <div style="font-size:10px;color:var(--purple);font-weight:700;margin-bottom:4px">GENERATED PROMPT FOR WAN2.2:</div>
+      <div style="font-size:11px;color:#cbd5e1;line-height:1.5;font-family:'JetBrains Mono',monospace">${prompt}</div>
+      <div style="margin-top:10px;font-size:11px;color:var(--muted)">
+        <b>To generate:</b><br>
+        1. Install: <code style="background:var(--surface);padding:2px 6px;border-radius:4px">pip install diffusers torch</code><br>
+        2. Use the prompt above with Wan2.2 model from HuggingFace<br>
+        3. Or use <a href="https://huggingface.co/spaces" style="color:var(--accent)" target="_blank">HuggingFace Spaces</a> for free cloud generation<br><br>
+        <code style="background:var(--surface);padding:6px 10px;border-radius:6px;display:block;font-size:10px;line-height:1.5">
+from diffusers import WanPipeline<br>
+pipe = WanPipeline.from_pretrained("Wan-AI/Wan2.2-T2V-14B")<br>
+video = pipe(prompt="${prompt.slice(0,100)}...").frames[0]
+        </code>
+      </div>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════
+// SOUNDS
+// ═══════════════════════════════════════════════════════════
+let audioCtx;
+function playChime(){try{if(!audioCtx)audioCtx=new AudioContext();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.connect(g);g.connect(audioCtx.destination);o.type="sine";o.frequency.setValueAtTime(523,audioCtx.currentTime);o.frequency.exponentialRampToValueAtTime(784,audioCtx.currentTime+.15);g.gain.setValueAtTime(.06,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.5);o.start();o.stop(audioCtx.currentTime+.5)}catch(e){}}
+function playClick(){try{if(!audioCtx)audioCtx=new AudioContext();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.connect(g);g.connect(audioCtx.destination);o.type="sine";o.frequency.value=880;g.gain.setValueAtTime(.04,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.12);o.start();o.stop(audioCtx.currentTime+.12)}catch(e){}}
+
+function esc(s){return s.replace(/\\/g,"\\\\").replace(/'/g,"\\'")}
+
+// Keyboard
+document.getElementById("repoInput").addEventListener("keydown",e=>{if(e.key==="Enter")buildCity()});
+const params=new URLSearchParams(location.search);
+if(params.get("repo")){document.getElementById("repoInput").value=params.get("repo");setTimeout(buildCity,300)}
+</script>
+</body>
+</html>
